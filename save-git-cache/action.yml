@@ -1,0 +1,37 @@
+name: Save Git cache
+description: Saves `.git` from a scheduled run for find-git-cache-key and deletes the other caches with its key prefix
+inputs:
+  key-prefix:
+    description: >
+      Prefix of the cache key, which is `<key-prefix><run ID>-<random suffix>`.
+      Every other cache on the branch whose key starts with it is deleted.
+    required: false
+    default: git-snapshot-
+  token:
+    description: Token with write access to Actions, to delete the other caches with the key prefix
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Generate cache key
+      id: key
+      shell: bash
+      env:
+        KEY_PREFIX: ${{ inputs.key-prefix }}
+      run: bash "${GITHUB_ACTION_PATH}/key.sh"
+
+    - name: Save Git cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .git
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Delete other caches
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        KEY_PREFIX: ${{ inputs.key-prefix }}
+        KEY: ${{ steps.key.outputs.key }}
+      run: bash "${GITHUB_ACTION_PATH}/delete.sh"
