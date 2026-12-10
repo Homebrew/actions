@@ -1,0 +1,25 @@
+name: Find Git cache key
+description: Finds the key of the Git cache saved by the newest successful scheduled run of a workflow
+inputs:
+  workflow:
+    description: File name of the scheduled workflow that saves the cache with save-git-cache
+    required: false
+    default: git-cache.yml
+  key-prefix:
+    description: Prefix of the cache key, as given to save-git-cache
+    required: false
+    default: git-snapshot-
+  default-branch:
+    description: Branch the scheduled workflow runs on
+    required: false
+    default: ${{ github.event.repository.default_branch }}
+  token:
+    description: Token with read access to Actions
+    required: false
+    default: ${{ github.token }}
+outputs:
+  key:
+    description: Cache key to restore, or empty when no cache can be trusted
+runs:
+  using: node24
+  main: main.mts
