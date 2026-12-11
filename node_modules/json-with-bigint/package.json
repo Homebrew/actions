@@ -1,6 +1,6 @@
 {
   "name": "json-with-bigint",
-  "version": "3.5.12",
+  "version": "3.5.13",
   "description": "JS library that allows you to easily serialize and deserialize data with BigInt values",
   "type": "module",
   "types": "./json-with-bigint.d.ts",

@@ -1,7 +1,5 @@
 // ------ Performance tests ------
 
-"use strict";
-
 import { performance } from "perf_hooks";
 import { imitateJSONParseWithoutContext } from "./helpers.cjs";
 import { JSONParse, JSONStringify } from "../json-with-bigint.js";
