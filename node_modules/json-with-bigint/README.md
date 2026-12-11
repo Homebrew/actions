@@ -2,6 +2,8 @@
 
 JS library that allows you to easily serialize and deserialize data with BigInt values
 
+https://www.npmjs.com/package/json-with-bigint
+
 ## Why would I need json-with-bigint?
 
 3 reasons:
