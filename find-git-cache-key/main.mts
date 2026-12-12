@@ -56,16 +56,20 @@ async function main() {
       return;
     }
 
-    // A restore searches the current ref before the default branch, and an earlier run could have saved there.
-    if (ref !== defaultRef) {
+    // A restore searches the current ref, then a pull request's base branch, before the default branch,
+    // and an earlier run could have saved to either.
+    const baseBranch = process.env.GITHUB_BASE_REF;
+    const searchedFirst = new Set(baseBranch ? [ref, `refs/heads/${baseBranch}`] : [ref]);
+    searchedFirst.delete(defaultRef);
+    for (const searchedRef of searchedFirst) {
       const { data: { total_count: refCaches } } = await client.rest.actions.getActionsCacheList({
         ...repo,
         key: prefix,
-        ref,
+        ref: searchedRef,
         per_page: 1,
       });
       if (refCaches !== 0) {
-        core.warning(`${ref} has its own ${prefix} cache, so not returning a key.`);
+        core.warning(`${searchedRef} has its own ${prefix} cache, so not returning a key.`);
         return;
       }
     }

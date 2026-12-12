@@ -19,6 +19,7 @@ describe("find-git-cache-key", () => {
     await fs.promises.writeFile(githubOutput, "");
     process.env.GITHUB_OUTPUT = githubOutput;
     process.env.GITHUB_REF = "refs/heads/main";
+    delete process.env.GITHUB_BASE_REF;
 
     mockInput("workflow", workflow);
     mockInput("key-prefix", prefix);
@@ -73,6 +74,13 @@ describe("find-git-cache-key", () => {
     );
   }
 
+  function interceptRefCaches(ref: string, caches: object[]) {
+    intercept(
+      `/repos/${GITHUB_REPOSITORY}/actions/caches?key=${prefix}&per_page=1&ref=${encodeURIComponent(ref)}`,
+      { total_count: caches.length, actions_caches: caches.slice(0, 1) },
+    );
+  }
+
   it("outputs the only cache key saved by the newest scheduled run", async () => {
     interceptRuns([run]);
     interceptRunCaches([cache]);
@@ -82,14 +90,25 @@ describe("find-git-cache-key", () => {
     assert.deepEqual(outputs(), { key });
   });
 
-  it("outputs the key for a ref without a cache of its own", async () => {
+  it("outputs the key for a pull request without a cache of its own", async () => {
     process.env.GITHUB_REF = "refs/pull/1/merge";
+    process.env.GITHUB_BASE_REF = "main";
     interceptRuns([run]);
     interceptRunCaches([cache]);
-    intercept(
-      `/repos/${GITHUB_REPOSITORY}/actions/caches?key=${prefix}&per_page=1&ref=refs%2Fpull%2F1%2Fmerge`,
-      { total_count: 0, actions_caches: [] },
-    );
+    interceptRefCaches("refs/pull/1/merge", []);
+
+    await loadMain();
+
+    assert.deepEqual(outputs(), { key });
+  });
+
+  it("outputs the key for a pull request whose base branch has no cache of its own", async () => {
+    process.env.GITHUB_REF = "refs/pull/1/merge";
+    process.env.GITHUB_BASE_REF = "release";
+    interceptRuns([run]);
+    interceptRunCaches([cache]);
+    interceptRefCaches("refs/pull/1/merge", []);
+    interceptRefCaches("refs/heads/release", []);
 
     await loadMain();
 
@@ -100,10 +119,20 @@ describe("find-git-cache-key", () => {
     process.env.GITHUB_REF = "refs/pull/1/merge";
     interceptRuns([run]);
     interceptRunCaches([cache]);
-    intercept(
-      `/repos/${GITHUB_REPOSITORY}/actions/caches?key=${prefix}&per_page=1&ref=refs%2Fpull%2F1%2Fmerge`,
-      { total_count: 1, actions_caches: [{ key: `${prefix}1-fake` }] },
-    );
+    interceptRefCaches("refs/pull/1/merge", [{ key: `${prefix}1-fake` }]);
+
+    await loadMain();
+
+    assert.deepEqual(outputs(), {});
+  });
+
+  it("outputs no key for a pull request whose base branch has a cache of its own", async () => {
+    process.env.GITHUB_REF = "refs/pull/1/merge";
+    process.env.GITHUB_BASE_REF = "release";
+    interceptRuns([run]);
+    interceptRunCaches([cache]);
+    interceptRefCaches("refs/pull/1/merge", []);
+    interceptRefCaches("refs/heads/release", [{ key }]);
 
     await loadMain();
 
