@@ -9,8 +9,8 @@ No key is returned if:
 - there is no successful scheduled run
 - the run's cache isn't the only one whose key starts with `<key-prefix><run ID>-`, or wasn't created while the run
   was running
-- the current branch or pull request has its own cache with the same prefix, which `actions/cache/restore` searches
-  first
+- the current branch or pull request, or the pull request's base branch, has its own cache with the same prefix,
+  which `actions/cache/restore` searches first. This doesn't apply to the default branch itself.
 - an input is missing or the GitHub API returns an error
 
 In these cases the job still passes, and the cache just isn't restored.

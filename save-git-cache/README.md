@@ -10,17 +10,23 @@ request. The key ends with a random suffix that's hidden in the logs, so another
 key first.
 
 If the new cache doesn't show up in the cache list, the action fails and deletes nothing, so
-`find-git-cache-key` keeps using the last one that worked.
+`find-git-cache-key` keeps using the last one that worked. A cache that can't be deleted is left for the next run,
+with a warning.
 
 ## Usage
 
 Check out the history to cache first, with `persist-credentials: false` so the checkout's token isn't saved in the
-cache. Name the workflow `git-cache.yml`, or pass its file name to `find-git-cache-key`.
+cache. Name the workflow `git-cache.yml`, or pass its file name to `find-git-cache-key`. Give the workflow a
+`concurrency` group, because runs that overlap can each delete the other's cache.
 
 ```yaml
 on:
   schedule:
     - cron: "17 3 * * *"
+
+concurrency:
+  group: git-cache
+  cancel-in-progress: false
 
 jobs:
   save:

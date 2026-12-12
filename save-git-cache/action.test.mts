@@ -7,7 +7,7 @@ import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
 
 const key = "git-snapshot-123-0123456789abcdef0123456789abcdef"
-const list = "cache list --ref refs/heads/main --key git-snapshot- --limit 100 --json id,key"
+const list = "cache list --ref refs/heads/main --key git-snapshot- --limit 1000 --json id,key"
 
 function run(script: string, env: Record<string, string> = {}) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "save-git-cache-"))
@@ -16,6 +16,7 @@ function run(script: string, env: Record<string, string> = {}) {
 set -eu
 echo "$*" >> calls
 if [[ "$1 $2" == "cache list" ]]; then echo "$CACHES"; fi
+if [[ "$*" == "cache delete \${FAIL_DELETE:-}" ]]; then exit 1; fi
 `, { mode: 0o755 })
     fs.writeFileSync(path.join(cwd, "calls"), "")
     fs.writeFileSync(path.join(cwd, "output"), "")
@@ -67,6 +68,14 @@ describe("save-git-cache", () => {
     const result = run("delete.sh", { CACHES: JSON.stringify(caches) })
     assert.equal(result.status, 0)
     assert.deepEqual(result.calls, [list, "cache delete 2", "cache delete 3"])
+  })
+
+  it("warns and keeps deleting when a cache can't be deleted", () => {
+    const caches = [{ id: 1, key }, { id: 2, key: "git-snapshot-100-old" }, { id: 3, key: "git-snapshot-99-older" }]
+    const result = run("delete.sh", { CACHES: JSON.stringify(caches), FAIL_DELETE: "2" })
+    assert.equal(result.status, 0)
+    assert.deepEqual(result.calls, [list, "cache delete 2", "cache delete 3"])
+    assert.ok(result.stdout.includes("::warning::Could not delete cache 2."))
   })
 
   it("keeps the other caches when this run's cache is not listed", () => {
