@@ -19,7 +19,8 @@ In these cases the job still passes, and the cache just isn't restored.
 
 Find the key once in its own job and pass it to the jobs that need it. Restore that key to `.git` without
 `restore-keys`, which would match other caches. A restore also matches keys that only start with the one it's given,
-so remove `.git` again unless `cache-hit` is `true`.
+and one that fails part-way sets no outputs, so remove `.git` again unless `cache-hit` is `true`. Do this before
+anything else checks out the repository, because it removes that `.git` too.
 
 ```yaml
 jobs:
@@ -47,7 +48,7 @@ jobs:
           key: ${{ needs.git-cache.outputs.key }}
 
       - name: Discard inexact Git cache
-        if: steps.git-cache.outputs.cache-matched-key && steps.git-cache.outputs.cache-hit != 'true'
+        if: needs.git-cache.outputs.key && steps.git-cache.outputs.cache-hit != 'true'
         run: rm -rf .git
 ```
 
