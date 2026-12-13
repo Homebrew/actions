@@ -19,7 +19,7 @@ inputs:
     default: ${{ github.token }}
 outputs:
   key:
-    description: Cache key to restore, or empty when no cache can be trusted
+    description: Cache key recorded by the scheduled run, or empty if the lookup checks fail
 runs:
   using: node24
   main: main.mts

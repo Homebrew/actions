@@ -25,14 +25,17 @@ if [[ "$*" == "cache delete \${FAIL_DELETE:-}" ]]; then exit 1; fi
       env: {
         PATH: cwd + ":" + process.env.PATH, GITHUB_OUTPUT: path.join(cwd, "output"),
         GITHUB_EVENT_NAME: "schedule", GITHUB_RUN_ID: "123", GITHUB_REF: "refs/heads/main",
-        KEY_PREFIX: "git-snapshot-", KEY: key, CACHES: "[]", ...env,
+        GITHUB_RUN_ATTEMPT: "2", RUNNER_TEMP: cwd,
+        KEY_PREFIX: "git-snapshot-", KEY: key, CACHE_ID: "1", CACHES: "[]", ...env,
       },
     })
+    const record = path.join(cwd, "git-cache-2-456")
     return {
       status: result.status,
       stdout: result.stdout,
       calls: fs.readFileSync(path.join(cwd, "calls"), "utf8").trimEnd().split("\n").filter(Boolean),
       output: fs.readFileSync(path.join(cwd, "output"), "utf8"),
+      record: fs.existsSync(record) ? fs.readFileSync(record, "utf8") : undefined,
     }
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true })
@@ -57,17 +60,44 @@ describe("save-git-cache", () => {
     assert.equal(result.output, "")
   })
 
-  it("requires a key prefix", () => {
-    const result = run("key.sh", { KEY_PREFIX: "" })
-    assert.notEqual(result.status, 0)
-    assert.equal(result.output, "")
+  it("rejects empty key prefixes, surrounding whitespace and control characters", () => {
+    for (const prefix of [
+      "", " ", "git-snapshot- ", " git-snapshot-", "prefix\u00a0", "\ufeffprefix", "prefix\nkey=other-", "prefix\rkey=other-",
+    ]) {
+      const result = run("key.sh", { KEY_PREFIX: prefix })
+      assert.notEqual(result.status, 0, JSON.stringify(prefix))
+      assert.equal(result.output, "")
+    }
   })
 
-  it("deletes the other caches with the key prefix", () => {
-    const caches = [{ id: 1, key }, { id: 2, key: "git-snapshot-100-old" }, { id: 3, key: "git-snapshot-99-older" }]
+  it("preserves spaces inside the key prefix", () => {
+    const result = run("key.sh", { KEY_PREFIX: "git snapshot-" })
+    assert.equal(result.status, 0)
+    assert.match(result.output, /^key=git snapshot-123-[0-9a-f]{32}\n$/)
+  })
+
+  it("records the exact key under the run attempt and cache ID before pruning", () => {
+    const result = run("record.sh", { CACHES: JSON.stringify([{ id: 456, key }]) })
+    assert.equal(result.status, 0)
+    assert.deepEqual(result.calls, [`cache list --ref refs/heads/main --key ${key} --limit 2 --json id,key`])
+    assert.equal(result.output, "id=456\n")
+    assert.equal(result.record, key)
+  })
+
+  it("won't record a missing, inexact or ambiguous cache", () => {
+    for (const caches of [[], [{ id: 456, key: `${key}0` }], [{ id: 456, key }, { id: 789, key }], [{ key }]]) {
+      const result = run("record.sh", { CACHES: JSON.stringify(caches) })
+      assert.notEqual(result.status, 0)
+      assert.equal(result.output, "")
+      assert.equal(result.record, undefined)
+    }
+  })
+
+  it("deletes only other caches with the literal key prefix", () => {
+    const caches = [{ id: 1, key }, { id: 2, key: "git-snapshot-100-old" }, { id: 3, key: "unrelated" }]
     const result = run("delete.sh", { CACHES: JSON.stringify(caches) })
     assert.equal(result.status, 0)
-    assert.deepEqual(result.calls, [list, "cache delete 2", "cache delete 3"])
+    assert.deepEqual(result.calls, [list, "cache delete 2"])
   })
 
   it("warns and keeps deleting when a cache can't be deleted", () => {
@@ -80,6 +110,13 @@ describe("save-git-cache", () => {
 
   it("keeps the other caches when this run's cache is not listed", () => {
     const result = run("delete.sh", { CACHES: JSON.stringify([{ id: 2, key: "git-snapshot-100-old" }]) })
+    assert.notEqual(result.status, 0)
+    assert.deepEqual(result.calls, [list])
+  })
+
+  it("keeps the other caches if the recorded cache was replaced", () => {
+    const caches = [{ id: 2, key }, { id: 3, key: "git-snapshot-99-older" }]
+    const result = run("delete.sh", { CACHES: JSON.stringify(caches) })
     assert.notEqual(result.status, 0)
     assert.deepEqual(result.calls, [list])
   })

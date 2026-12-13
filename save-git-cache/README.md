@@ -1,23 +1,33 @@
 # Save Git cache GitHub Action
 
 An action that saves the repository's `.git` as a cache from a scheduled workflow, so other workflows can find it with
-[`find-git-cache-key`](../find-git-cache-key) and restore it instead of cloning. Once the new cache is saved, every
-other cache on the branch whose key starts with the key prefix is deleted, so the prefix must not be the start of any
-other cache's key.
+[`find-git-cache-key`](../find-git-cache-key) and restore it instead of cloning. Use a dedicated key prefix because
+the action deletes other caches with the same prefix on the branch.
 
-The action fails if the workflow wasn't triggered by `schedule`, so the cache can't be saved from a push or pull
-request. The key ends with a random suffix that's hidden in the logs, so another job can't save a cache with the same
-key first.
+The action only runs on `schedule`. It masks a random suffix in the logs to keep the key unpredictable until
+the cache is saved. It then uploads a small workflow artifact called `git-cache-<run attempt>-<cache ID>`
+containing the key. The finder checks the artifact's name and digest against the cache list.
 
-If the new cache doesn't show up in the cache list, the action fails and deletes nothing, so
-`find-git-cache-key` keeps using the last one that worked. A cache that can't be deleted is left for the next run,
-with a warning.
+If the new cache can't be identified, the artifact upload fails or the recorded cache disappears before the
+cleanup check, the action fails without deleting older caches. A cache that can't be deleted is left for the
+next run, with a warning.
+
+## Security
+
+Keep all jobs in the scheduled workflow trusted. Any job in that run can upload artifacts. Use a clean checkout
+of the default branch and never run untrusted code before saving it. Anyone who can read the cache can read
+`.git`, including its configuration and credentials.
+
+`actions/cache/save` doesn't return the cache ID, so the action looks it up by key immediately after saving.
+A writer able to remove and recreate the cache in that interval could change which ID gets recorded. Restrict
+cache writes to trusted jobs and review the [restore race](../find-git-cache-key#security) before using this action.
 
 ## Usage
 
 Check out the history to cache first, with `persist-credentials: false` so the checkout's token isn't saved in the
 cache. Name the workflow `git-cache.yml`, or pass its file name to `find-git-cache-key`. Give the workflow a
-`concurrency` group, because runs that overlap can each delete the other's cache.
+`concurrency` group, because runs that overlap can each delete the other's cache. Avoid re-running older
+scheduled runs because they can delete newer caches.
 
 ```yaml
 on:
@@ -36,7 +46,7 @@ jobs:
       contents: read
     steps:
       - name: Check out full history
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -49,6 +59,7 @@ See [`find-git-cache-key`](../find-git-cache-key#usage) for how other workflows 
 
 ## Inputs
 
-- `key-prefix`: prefix of the cache key. The full key is `<key-prefix><run ID>-<random suffix>`. Every other cache on
-  the branch whose key starts with the prefix is deleted. Defaults to `git-snapshot-`.
-- `token`: token with `actions: write` permission, used to delete the other caches. Defaults to `github.token`.
+- `key-prefix`: non-empty prefix of `<key-prefix><run ID>-<random suffix>`. Leading or trailing whitespace and
+  control characters are rejected. Cleanup considers up to 1,000 matching caches on the branch. Defaults to
+  `git-snapshot-`.
+- `token`: token with `actions: write` permission, used to list and delete caches. Defaults to `github.token`.

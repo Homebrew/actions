@@ -6,8 +6,12 @@ if [[ "${GITHUB_EVENT_NAME}" != schedule ]]; then
   echo "::error::Only scheduled runs may save this cache, not ${GITHUB_EVENT_NAME} runs."
   exit 1
 fi
-if [[ -z "${KEY_PREFIX}" ]]; then
-  echo "::error::A key prefix is required."
+
+# The finder trims Unicode whitespace, including U+FEFF, when it reads the prefix.
+if ! jq --null-input --exit-status '
+  env.KEY_PREFIX | test("^$|^[[:space:]\uFEFF]|[[:space:]\uFEFF]$|[[:cntrl:]]") | not
+' > /dev/null; then
+  echo "::error::The key prefix must be non-empty and contain no surrounding whitespace or control characters."
   exit 1
 fi
 
