@@ -1,0 +1,54 @@
+name: Save Git cache
+description: Saves `.git` from a scheduled run for find-git-cache-key and deletes the other caches with its key prefix
+inputs:
+  key-prefix:
+    description: >
+      Prefix of the cache key, which is `<key-prefix><run ID>-<random suffix>`.
+      Use a dedicated prefix. The action deletes other caches on the branch with that prefix.
+    required: false
+    default: git-snapshot-
+  token:
+    description: Token with write access to Actions, to list and delete caches
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Generate cache key
+      id: key
+      shell: bash
+      env:
+        KEY_PREFIX: ${{ inputs.key-prefix }}
+      run: bash "${GITHUB_ACTION_PATH}/key.sh"
+
+    - name: Save Git cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .git
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Record Git cache ID and key
+      id: record
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        KEY: ${{ steps.key.outputs.key }}
+      run: bash "${GITHUB_ACTION_PATH}/record.sh"
+
+    - name: Upload Git cache record
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ runner.temp }}/git-cache-${{ github.run_attempt }}-${{ steps.record.outputs.id }}
+        archive: false
+        if-no-files-found: error
+
+    - name: Delete other caches
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        KEY_PREFIX: ${{ inputs.key-prefix }}
+        KEY: ${{ steps.key.outputs.key }}
+        CACHE_ID: ${{ steps.record.outputs.id }}
+      run: bash "${GITHUB_ACTION_PATH}/delete.sh"
