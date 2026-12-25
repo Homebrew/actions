@@ -14,7 +14,9 @@ https://www.npmjs.com/package/json-with-bigint
 
 ## json-with-bigint advantages
 
-✔️ Supports consistent round-trip operations with JSON
+✨ Drop-in API: just skip the dot (`JSONParse()`, `JSONStringify()`) — identical signatures, native `BigInt` output, and standard behavior for all other types
+
+🔄 Supports consistent round-trip operations with JSON
 
 ```
 const data = { bigNumber: 9007199254740992n };
@@ -22,39 +24,29 @@ JSONStringify(data) // '{"bigNumber":9007199254740992}'
 JSONParse(JSONStringify(data)).bigNumber === 9007199254740992n // true
 ```
 
-✔️ No need to specify which properties in JSON include BigInt values. Library will find them itself
+🔍 Automatically detects BigInt values without needing schema hints
 
-✔️ No need to change your JSON or the way you want to work with your data
+🧩 No need to change your JSON or the way you want to work with your data
 
-✔️ You don't have to memorize this library's API, you already know it. Just skip the dot, and that's it (`JSONParse()`, `JSONStringify()`)
+🎯 Accurately handles floats, negative numbers, and pretty-printed JSON
 
-✔️ Parsed big number values are just regular BigInt. Parses and stringifies all other values other than big numbers the same way as native JSON methods in JS do. Signatures match too. You can just replace every `JSON.parse()` and `JSON.strinfigy()` in your project with `JSONParse()` and `JSONStringify()`, and it will work
+🏗️ Handles deeply nested structures (5,000+ levels) without call stack overflow
 
-✔️ Supports modern features (context.source, rawJSON, etc.)
+🛡️ Does not pollute global scope (no monkey-patching)
 
-✔️ If the browser doesn't support the reviver functionality in `JSON.parse`, this library will safely fall back to the implementation that doesn't need it and will continue to work.
+⚡ Supports modern native features (context.source, JSON.rawJSON) with safe automatic fallback for older runtimes
 
-✔️ Correctly parses float numbers and negative numbers
+🌐 Isomorphic: runs identically in both browsers and Node.js
 
-✔️ Correctly parses pretty printed JSON (formatted with newline and whitespace characters)
+📘 Works out of the box with JavaScript and TypeScript (.d.ts included)
 
-✔️ Correctly parses deep-nested (5000 levels+) JSONs
+📦 Supports both ESM and CommonJS
 
-✔️ Does not contaminate your global space (unlike monkey-patching solution)
+🪶 Tiny footprint (~2.3 KB minified + gzipped) with zero dependencies (even dev)
 
-✔️ Isomorphic (it can run in both the browser and Node.js with the same code)
+🧪 Thoroughly covered by unit and performance tests
 
-✔️ Can be used in both JavaScript and TypeScript projects (.d.ts file included)
-
-✔️ Can be used as both ESM and CommonJS module
-
-✔️ Actively supported
-
-✔️ Size: 2676 bytes (minified and gzipped)
-
-✔️ No dependencies. Even the dev ones
-
-✔️ Extensively covered by tests
+🌱 Actively maintained and supported
 
 ## Getting Started
 
