@@ -3,7 +3,20 @@ deprecateMaster("find-related-workflow-run-id")
 import * as core from "@actions/core";
 import * as github from "@actions/github";
 
-import type { WorkflowRun } from "@octokit/graphql-schema";
+type RelatedRun = {
+  databaseId: number | null;
+  workflow: { name: string };
+};
+
+type WorkflowRun = {
+  checkSuite: {
+    commit: {
+      checkSuites: {
+        nodes: Array<{ workflowRun: RelatedRun | null } | null> | null;
+      } | null;
+    };
+  };
+};
 
 async function main() {
   try {
@@ -16,7 +29,7 @@ async function main() {
 
     const serverUrl = github.context.serverUrl;
     const runUrl = `${serverUrl}/${repository}/actions/runs/${runId}`;
-    const response = await client.graphql<{ resource: WorkflowRun }>(
+    const response = await client.graphql<{ resource: WorkflowRun | null }>(
       `
         query($runUrl: URI!) {
           resource(url: $runUrl) {
@@ -43,12 +56,12 @@ async function main() {
     );
 
     const relatedRunId =
-      response.resource.checkSuite.commit.checkSuites?.nodes
+      response.resource?.checkSuite.commit.checkSuites?.nodes
         ?.reverse()
         .find(node => node?.workflowRun?.workflow.name === workflowName)
         ?.workflowRun?.databaseId;
 
-    if (relatedRunId === undefined) {
+    if (relatedRunId == null) {
       core.setFailed(`No related run found for workflow ${workflowName}`);
       return;
     }

@@ -7,3 +7,12 @@
 /node_modules/undici-types/
 /node_modules/**/.github/
 /node_modules/**/tests/
+/node_modules/**/*.d.ts
+/node_modules/**/*.d.[cm]ts
+
+# Only the js-yaml CLI needs argparse. Actions use the ESM build.
+/node_modules/argparse/
+/node_modules/js-yaml/bin/
+/node_modules/js-yaml/dist/browser/
+/node_modules/js-yaml/dist/*.map
+/node_modules/js-yaml/dist/js-yaml.cjs.js
