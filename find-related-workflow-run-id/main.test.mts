@@ -1,6 +1,6 @@
 import util from "node:util";
 
-test("find-related-workflow-run-id", async () => {
+function mockResponse(resource: object | null) {
   const GITHUB_SERVER_URL = "https://github.com";
   process.env.GITHUB_SERVER_URL = GITHUB_SERVER_URL;
   process.env.GITHUB_ENV = "/dev/null";
@@ -52,28 +52,26 @@ test("find-related-workflow-run-id", async () => {
     }),
   }).defaultReplyHeaders({
     "Content-Type": "application/json",
-  }).reply(200, {
-    data: {
-      resource: {
-        checkSuite: {
-          commit: {
-            checkSuites: {
-              nodes: [
-                {
-                  workflowRun: {
-                    databaseId: 123,
-                    workflow: {
-                      name: "Some workflow"
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      }
-    }
-  });
+  }).reply(200, { data: { resource } });
+}
 
+function runWithId(databaseId: number | null) {
+  const workflowRun = { databaseId, workflow: { name: "Some workflow" } };
+  return { checkSuite: { commit: { checkSuites: { nodes: [{ workflowRun }] } } } };
+}
+
+test("find-related-workflow-run-id", async () => {
+  mockResponse(runWithId(123));
   await loadMain();
+  assert.equal(process.env.workflow_run_id, "123");
+});
+
+test("reports a missing workflow run", async () => {
+  mockResponse(null);
+  await assert.rejects(loadMain, /No related run found for workflow Some workflow/);
+});
+
+test("reports a related run without a database ID", async () => {
+  mockResponse(runWithId(null));
+  await assert.rejects(loadMain, /No related run found for workflow Some workflow/);
 });

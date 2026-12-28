@@ -27,14 +27,14 @@ jobs:
       - name: Test dependency automation
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 
+      - name: Run tests with committed dependencies
+        run: npm test -- --experimental-test-coverage --test-reporter lcov --test-reporter-destination lcov.info
+
       - name: Check vendored dependencies
         run: bash .github/scripts/check-node-modules.sh
 
       - name: Run type checking
         run: npm ci --ignore-scripts && npx tsc
-
-      - name: Run tests
-        run: npm test -- --experimental-test-coverage --test-reporter lcov --test-reporter-destination lcov.info
 
       - name: Upload coverage results
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
