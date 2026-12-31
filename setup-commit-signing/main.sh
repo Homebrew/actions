@@ -18,5 +18,6 @@ echo "${allowed_signer}" >> ~/.ssh/allowed_signers
 
 git config --global gpg.format ssh
 git config --global commit.gpgsign true
-git config --global user.signingkey "${pubkey}"
+# without `key::`, Git treats any key not starting with `ssh-` as a file path
+git config --global user.signingkey "key::${pubkey}"
 git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
