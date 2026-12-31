@@ -285,8 +285,11 @@ else
         else
             mkdir -vp "$HOMEBREW_TAP_REPOSITORY"
             cd "$HOMEBREW_TAP_REPOSITORY"
-            git init
-            git remote add origin "${GITHUB_SERVER_URL}/$GITHUB_REPOSITORY"
+            # `git clone` auto-detects the remote's object format (SHA-1 or SHA-256);
+            # `git init` always creates a SHA-1 repo, which cannot fetch a SHA-256
+            # remote ("couldn't find remote ref <sha1>"). Cloning into `.` keeps the
+            # layout Homebrew expects and leaves `origin/HEAD` set for the checkout below.
+            git_retry clone --quiet "${GITHUB_SERVER_URL}/$GITHUB_REPOSITORY" .
         fi
 
         # Make repo available under `GITHUB_WORKSPACE` (default working directory), which some third-party taps may need.
@@ -303,7 +306,9 @@ else
             echo "TAP_SYMLINK=$HOMEBREW_TAP_REPOSITORY" >>"$GITHUB_STATE"
         fi
 
-        git_retry fetch origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
+        # Fetch by branch ref, not `$GITHUB_SHA`: GITHUB_SHA is a SHA-1 even for a
+        # SHA-256 repo, and a SHA-1 id can't be fetched from a SHA-256 remote.
+        git_retry fetch origin '+refs/heads/*:refs/remotes/origin/*'
         git_retry remote set-head origin --auto
         head="$(git symbolic-ref refs/remotes/origin/HEAD)"
         head="${head#refs/remotes/origin/}"
